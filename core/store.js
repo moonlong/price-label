@@ -458,7 +458,7 @@ export class Store {
     const counted = g && (g.status === 'done' || g.status === 'dirty' || g.status === 'pending');
     const total = this.grandTotal() + (counted ? 0 : groupTotal);
     const groupCount = this.summary().length + (counted ? 0 : 1);
-    const bt = billType === 'special' || billType === 'normal' ? billType : this.orderBillType();
+    const bt = billType === 'special' || billType === 'normal' ? billType : this.billType();
     return buildTotalLabel(this.customerName(), groupNo, groupTotal, total, formatDate(), { singleGroup: groupCount === 1, deduction, billType: bt });
   }
 
@@ -467,8 +467,8 @@ export class Store {
     this.commitGroup(groupNo, billType);
     const total = this.grandTotal();
     const customerName = this.customerName();
-    // 本单权威类型：1枚目为准；若打印弹框里显式改过，以改的为准
-    const bt = billType === 'special' || billType === 'normal' ? billType : this.orderBillType();
+    // 本单类型：跟随当前选择；打印弹框里显式改过则以改的为准
+    const bt = billType === 'special' || billType === 'normal' ? billType : this.billType();
     const groupSummary = this.summary().map((s) => ({ group: s.group, subtotal: s.subtotal, billType: s.billType }));
     const label = buildTotalLabel(customerName, groupNo, groupTotal, total, formatDate(), { singleGroup: groupSummary.length === 1, deduction, billType: bt });
     this.lastOrder = {

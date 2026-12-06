@@ -12,6 +12,8 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+/* 确保 hidden 属性始终生效（避免被 display:flex/inline-flex 覆盖） */
+[hidden] { display: none !important; }
 
 html, body {
   margin: 0;
@@ -95,6 +97,21 @@ html, body {
 }
 /* 打印弹框里的类型选择器 */
 .print-type-seg { margin: 0 0 10px; }
+/* 打印弹框：未连接打印机提示 + 连接按钮 */
+.print-conn-hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid #fdba74;
+  border-radius: 8px;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 13px;
+  font-weight: 600;
+}
+.print-conn-hint .btn { margin-left: auto; }
 
 /* 客户搜索框 */
 .customer-search {

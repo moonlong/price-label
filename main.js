@@ -1,12 +1,12 @@
-import { Store } from './core/store.js?v=1.79.0';
-import { formatMoney, formatDate } from './core/label.js?v=1.79.0';
-import { buildCpcl } from './core/cpcl.js?v=1.79.0';
-import { buildTspl } from './core/tspl.js?v=1.79.0';
-import { buildEscposRaster } from './core/escpos.js?v=1.79.0';
-import { buildTsplRaster } from './core/tspl-raster.js?v=1.79.0';
-import { renderLabelBitmap, bitmapToCanvas, printToDots } from './core/raster.js?v=1.79.0';
-import { buildProductLabel, buildProductNameLabel, renderProductLabelBitmap, ProductLabelBatch } from './core/label-product.js?v=1.79.0';
-import { buildNiimbotCommands, buildPrintStatusPacket, buildPrintEndPacket } from './core/niimbot.js?v=1.79.0';
+import { Store } from './core/store.js?v=1.80.0';
+import { formatMoney, formatDate } from './core/label.js?v=1.80.0';
+import { buildCpcl } from './core/cpcl.js?v=1.80.0';
+import { buildTspl } from './core/tspl.js?v=1.80.0';
+import { buildEscposRaster } from './core/escpos.js?v=1.80.0';
+import { buildTsplRaster } from './core/tspl-raster.js?v=1.80.0';
+import { renderLabelBitmap, bitmapToCanvas, printToDots } from './core/raster.js?v=1.80.0';
+import { buildProductLabel, buildProductNameLabel, renderProductLabelBitmap, ProductLabelBatch } from './core/label-product.js?v=1.80.0';
+import { buildNiimbotCommands, buildPrintStatusPacket, buildPrintEndPacket } from './core/niimbot.js?v=1.80.0';
 
 const storage = (typeof localStorage !== 'undefined') ? localStorage : null;
 const store = new Store(storage);
@@ -45,6 +45,8 @@ const el = {
   clear: $('clear'),
   dlgPrint: $('dlg-print'),
   printTypeSeg: $('print-type-seg'),
+  printConnHint: $('print-conn-hint'),
+  printConnect: $('print-connect'),
   printPreview: $('print-preview'),
   printRecords: $('print-records'),
   printVerified: $('print-verified'),
@@ -710,11 +712,11 @@ function resetDeductionUI() {
 }
 
 // ---------- 打印预览 ----------
-/** 当前这次打印实际使用的类型（弹框里改过则用改的；否则合计=1枚目、组=该组自身）。 */
+/** 当前这次打印实际使用的类型：弹框改过用改的；否则合计跟随当前选择、组用该组自身。 */
 function currentPrintType() {
   if (!printContext) return store.billType();
   if (printContext.typeOverride === 'special' || printContext.typeOverride === 'normal') return printContext.typeOverride;
-  if (printContext.isTotal) return store.orderBillType();
+  if (printContext.isTotal) return store.billType();
   return store.groupBillType(printContext.groupNo);
 }
 
@@ -782,13 +784,13 @@ async function onPrintOk() {
       printContext.groupLabel = label;
     }
 
-    // 2) 先打印；失败则弹窗不关、数据一律不变（不会清空、也不会误报完成）
+    // 2) 立即关闭弹框（响应快），后台打印；失败则数据一律不变、不会误报完成
+    el.dlgPrint.close();
     const ok = await doPrint(label);
     if (!ok) return;
 
     // 3) 打印成功后才真正生效：应用类型 + 提交/归档
     store.setBillType(printedType);
-    el.dlgPrint.close();
     // 补打/重打「本组」：标记已打印
     if (printContext.mode === 'reprint' && !printContext.isTotal) {
       store.markPrinted(printContext.groupNo, printedType);
@@ -828,6 +830,13 @@ function renderPrintRecords(verified) {
   }
 }
 
+/** 打印弹框里的「未连接」提示与打印按钮可用状态。 */
+function renderPrintConnHint() {
+  const ready = settlePrint.isReady();
+  el.printConnHint.hidden = ready;
+  el.printOk.disabled = !ready;
+}
+
 function openFinishPrint(r, verified = false) {
   printContext = { mode: 'finish', groupNo: r.groupNo, groupTotal: r.groupTotal, groupLabel: r.label, isTotal: false, deduction: null, typeOverride: null };
   el.lastGroupToggle.checked = false;
@@ -841,6 +850,7 @@ function openFinishPrint(r, verified = false) {
   }
   renderPrintRecords(verified);
   renderPrintPreview();
+  renderPrintConnHint();
   el.printOk.onclick = onPrintOk;
   el.printSkip.onclick = onPrintSkip;
   el.printSkip.style.display = '';
@@ -857,6 +867,7 @@ function openReprintPrint(r, showToggle = false) {
   el.printSkip.style.display = 'none';
   el.printRecords.hidden = true;
   renderPrintPreview();
+  renderPrintConnHint();
   el.printOk.onclick = onPrintOk;
   el.printCancel.onclick = () => el.dlgPrint.close();
   el.dlgPrint.showModal();
@@ -1015,6 +1026,12 @@ el.printTypeSeg.addEventListener('click', (e) => {
   if (!btn || !printContext) return;
   printContext.typeOverride = btn.dataset.type;
   renderPrintPreview();
+});
+
+// 弹框内直接连接打印机，连好后无需关闭预览
+el.printConnect.addEventListener('click', async () => {
+  await settlePrint.connect();
+  renderPrintConnHint();
 });
 
 el.deductType.addEventListener('change', () => {

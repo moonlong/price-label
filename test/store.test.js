@@ -454,7 +454,7 @@ test('lastSettledGroup：返回最大已结算枚目', () => {
   assert.equal(s.isLastSettledGroup(1), false);
 });
 
-test('混合类型：本单类型以1枚目为准，弹框可覆盖', () => {
+test('合计类型跟随当前选择（不再强制1枚目），历史记录实际打印类型', () => {
   const s = fresh(2);
   // 1枚目：普货
   s.setGroup(1); s.addEntry('1000'); s.commitGroup(1);
@@ -463,16 +463,15 @@ test('混合类型：本单类型以1枚目为准，弹框可覆盖', () => {
   s.setBillType('special');
   s.setGroup(2); s.addEntry('2000'); s.commitGroup(2);
   assert.equal(s.groupBillType(2), 'special');
-  // 本单类型 = 1枚目 → 普货
-  assert.equal(s.orderBillType(), 'normal');
-  // 合计默认用 1枚目（P），显式覆盖则用 W
-  assert.match(s.totalLabel(2, 2000).date, /P$/);
-  assert.match(s.totalLabel(2, 2000, null, 'special').date, /W$/);
-  // 归档：默认用 1枚目（普货）
+  // 合计跟随当前选择（特货），不会翻回1枚目
+  assert.match(s.totalLabel(2, 2000).date, /W$/);
+  // 显式覆盖仍可用
+  assert.match(s.totalLabel(2, 2000, null, 'normal').date, /P$/);
+  // 归档：记录当前类型（特货）
   const res = s.finalizeTotal(2, 2000);
-  assert.match(res.label.date, /P$/);
-  assert.equal(s.getHistory()[0].billType, 'normal');
-  assert.equal(s.lastOrder.billType, 'normal');
+  assert.match(res.label.date, /W$/);
+  assert.equal(s.getHistory()[0].billType, 'special');
+  assert.equal(s.lastOrder.billType, 'special');
   // 组明细里各自保留类型
   assert.equal(s.getHistory()[0].groups[0].billType, 'normal');
   assert.equal(s.getHistory()[0].groups[1].billType, 'special');
