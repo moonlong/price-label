@@ -1,12 +1,12 @@
-import { Store } from './core/store.js?v=1.81.0';
-import { formatMoney, formatDate } from './core/label.js?v=1.81.0';
-import { buildCpcl } from './core/cpcl.js?v=1.81.0';
-import { buildTspl } from './core/tspl.js?v=1.81.0';
-import { buildEscposRaster } from './core/escpos.js?v=1.81.0';
-import { buildTsplRaster } from './core/tspl-raster.js?v=1.81.0';
-import { renderLabelBitmap, bitmapToCanvas, printToDots } from './core/raster.js?v=1.81.0';
-import { buildProductLabel, buildProductNameLabel, renderProductLabelBitmap, ProductLabelBatch } from './core/label-product.js?v=1.81.0';
-import { buildNiimbotCommands, buildPrintStatusPacket, buildPrintEndPacket } from './core/niimbot.js?v=1.81.0';
+import { Store } from './core/store.js?v=1.82.0';
+import { formatMoney, formatDate } from './core/label.js?v=1.82.0';
+import { buildCpcl } from './core/cpcl.js?v=1.82.0';
+import { buildTspl } from './core/tspl.js?v=1.82.0';
+import { buildEscposRaster } from './core/escpos.js?v=1.82.0';
+import { buildTsplRaster } from './core/tspl-raster.js?v=1.82.0';
+import { renderLabelBitmap, bitmapToCanvas, printToDots } from './core/raster.js?v=1.82.0';
+import { buildProductLabel, buildProductNameLabel, renderProductLabelBitmap, ProductLabelBatch } from './core/label-product.js?v=1.82.0';
+import { buildNiimbotCommands, buildPrintStatusPacket, buildPrintEndPacket } from './core/niimbot.js?v=1.82.0';
 
 const storage = (typeof localStorage !== 'undefined') ? localStorage : null;
 const store = new Store(storage);
@@ -123,7 +123,13 @@ let verifyNotice = null; // 核对区持久文案（"已记录…"/"不一致…
 let printContext = null; // { mode, groupNo, groupTotal, groupLabel, isTotal }
 let customerSearch = ''; // 客户搜索词
 let picking = false; // 是否处于「展开搜索/重选」状态
-let settleSound = false; // 计入提示音开关（默认静音）
+// 计入提示音：off(静音) / A(上行「叮—咚」) / B(下行「咚—叮」)
+const SETTLE_SOUND_KEY = 'price-app.settleSoundMode';
+let settleSoundMode = 'off';
+try {
+  const savedSound = storage ? storage.getItem(SETTLE_SOUND_KEY) : null;
+  if (savedSound === 'A' || savedSound === 'B') settleSoundMode = savedSound;
+} catch (e) { /* 忽略 */ }
 
 function toast(msg, duration = 2200) {
   el.toast.textContent = msg;
@@ -959,14 +965,17 @@ el.billSeg.addEventListener('click', (e) => {
   renderContext();
 });
 
-// 计入提示音开关（默认静音）
+// 计入提示音开关 + 音效切换：🔇 静音 → 🔊A 上行 → 🔊B 下行 → 🔇 …
 function renderSettleSound() {
-  el.settleSound.textContent = settleSound ? '🔊' : '🔇';
-  el.settleSound.classList.toggle('muted', !settleSound);
+  el.settleSound.textContent = settleSoundMode === 'off' ? '🔇' : (settleSoundMode === 'A' ? '🔊A' : '🔊B');
+  el.settleSound.classList.toggle('muted', settleSoundMode === 'off');
+  el.settleSound.title = settleSoundMode === 'off' ? '计入提示音：静音' : `计入提示音：音效${settleSoundMode}`;
 }
 el.settleSound.addEventListener('click', () => {
-  settleSound = !settleSound;
+  settleSoundMode = settleSoundMode === 'off' ? 'A' : (settleSoundMode === 'A' ? 'B' : 'off');
+  try { if (storage) storage.setItem(SETTLE_SOUND_KEY, settleSoundMode); } catch (e) { /* 忽略 */ }
   renderSettleSound();
+  if (settleSoundMode !== 'off') settleBeep(settleSoundMode); // 选到 A/B 时立即试听
 });
 renderSettleSound();
 
@@ -977,7 +986,7 @@ el.accumulate.addEventListener('click', () => {
   if (!res.ok) return toast(res.error);
   expr = '';
   renderAll();
-  if (settleSound) settleBeep();
+  if (settleSoundMode !== 'off') settleBeep(settleSoundMode);
 });
 
 el.undo.addEventListener('click', () => {
@@ -1592,15 +1601,21 @@ function beep(enabled = true) {
 
 // 「计入」专用提示音：双音上扬「叮-咚」，比 beep 更清晰、更易辨认。
 // 用于 A 读价 / B 输入的协作场景：B 计入后 A 听到此音即继续读下一个。
-function settleBeep() {
+// 「计入」专用提示音：A=上行「叮—咚」(880→1318.5)，B=下行「咚—叮」(1318.5→880)。
+function settleBeep(mode = 'A') {
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     if (!audioCtx) audioCtx = new AC();
     if (audioCtx.state === 'suspended') audioCtx.resume();
     const t0 = audioCtx.currentTime;
-    playNote(880, t0, 0.09);
-    playNote(1318.5, t0 + 0.1, 0.18);
+    if (mode === 'B') {
+      playNote(1318.5, t0, 0.09);
+      playNote(880, t0 + 0.1, 0.18);
+    } else {
+      playNote(880, t0, 0.09);
+      playNote(1318.5, t0 + 0.1, 0.18);
+    }
     function playNote(freq, start, dur) {
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
