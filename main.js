@@ -1,12 +1,12 @@
-import { Store } from './core/store.js?v=1.80.0';
-import { formatMoney, formatDate } from './core/label.js?v=1.80.0';
-import { buildCpcl } from './core/cpcl.js?v=1.80.0';
-import { buildTspl } from './core/tspl.js?v=1.80.0';
-import { buildEscposRaster } from './core/escpos.js?v=1.80.0';
-import { buildTsplRaster } from './core/tspl-raster.js?v=1.80.0';
-import { renderLabelBitmap, bitmapToCanvas, printToDots } from './core/raster.js?v=1.80.0';
-import { buildProductLabel, buildProductNameLabel, renderProductLabelBitmap, ProductLabelBatch } from './core/label-product.js?v=1.80.0';
-import { buildNiimbotCommands, buildPrintStatusPacket, buildPrintEndPacket } from './core/niimbot.js?v=1.80.0';
+import { Store } from './core/store.js?v=1.81.0';
+import { formatMoney, formatDate } from './core/label.js?v=1.81.0';
+import { buildCpcl } from './core/cpcl.js?v=1.81.0';
+import { buildTspl } from './core/tspl.js?v=1.81.0';
+import { buildEscposRaster } from './core/escpos.js?v=1.81.0';
+import { buildTsplRaster } from './core/tspl-raster.js?v=1.81.0';
+import { renderLabelBitmap, bitmapToCanvas, printToDots } from './core/raster.js?v=1.81.0';
+import { buildProductLabel, buildProductNameLabel, renderProductLabelBitmap, ProductLabelBatch } from './core/label-product.js?v=1.81.0';
+import { buildNiimbotCommands, buildPrintStatusPacket, buildPrintEndPacket } from './core/niimbot.js?v=1.81.0';
 
 const storage = (typeof localStorage !== 'undefined') ? localStorage : null;
 const store = new Store(storage);
@@ -434,9 +434,11 @@ function scrollToKeypad() {
 
 function renderContext() {
   const name = store.customerName();
+  const no = store.session.customerNo;
   const group = store.currentGroup();
   const bt = store.billType();
-  el.contextName.textContent = name ? `🧾 ${name}` : '🧾 未选择客户';
+  const nameWithNo = name && no != null ? `${no} ${name}` : name;
+  el.contextName.textContent = name ? `🧾 ${nameWithNo}` : '🧾 未选择客户';
   el.contextName.classList.toggle('empty', !name);
   el.billSeg.hidden = !name;
   el.billSeg.querySelectorAll('.seg').forEach((b) => {
@@ -1443,7 +1445,8 @@ function renderLabelInput() {
 
 function renderLabelAll() {
   const hasC = !!labelCustomer;
-  el.labelContextName.textContent = hasC ? labelCustomer.name : '未选择';
+  const labelNameWithNo = hasC && labelCustomer.no != null ? `${labelCustomer.no} ${labelCustomer.name}` : (hasC ? labelCustomer.name : '未选择');
+  el.labelContextName.textContent = hasC ? labelNameWithNo : '未选择';
   el.labelContextName.classList.toggle('empty', !hasC);
   renderLabelCustomerPick();
   renderLabelBatch();
