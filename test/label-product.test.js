@@ -10,11 +10,13 @@ function fakeMeasure(text, size) {
   return w;
 }
 
-test('buildProductLabel：仅价格无数量；价格+数量用 / 分割', () => {
+test('buildProductLabel：仅价格无数量；数量+单位/价格', () => {
   assert.equal(buildProductLabel('佐藤', 540, null).lines[0].text, '佐藤');
   assert.equal(buildProductLabel('佐藤', 540, null).lines[1].text, '540');
-  assert.equal(buildProductLabel('佐藤', 540, '20').lines[1].text, '540/20p');
-  assert.equal(buildProductLabel('佐藤', 540, '20', '個').lines[1].text, '540/20個');
+  assert.equal(buildProductLabel('佐藤', 540, '20').lines[1].text, '20p/540');
+  assert.equal(buildProductLabel('佐藤', 540, '20', '個').lines[1].text, '20個/540');
+  assert.equal(buildProductLabel('佐藤', 200, '100', 'g').lines[1].text, '100g/200');
+  assert.equal(buildProductLabel('佐藤', 600, '20', 'p').lines[1].text, '20p/600');
 });
 
 test('buildProductNameLabel：仅一行用户名，无价格', () => {
@@ -76,6 +78,18 @@ test('ProductLabelBatch：copy 复制同款条目，插在原条后，受上限�
   // 原第二条后移
   assert.equal(b.list()[2].name, '田中');
   assert.equal(b.copy(999).ok, false);
+});
+
+test('ProductLabelBatch：单位按条目保存，copy 保留单位', () => {
+  const b = new ProductLabelBatch(10);
+  assert.equal(b.add('佐藤', 200, '100', false, 'g').ok, true);
+  assert.equal(b.list()[0].unit, 'g');
+  b.copy(0);
+  assert.equal(b.list()[1].unit, 'g');
+  assert.equal(b.add('田中', 600, '20', false, 'p').ok, true);
+  assert.equal(b.list()[2].unit, 'p');
+  assert.equal(b.replace(0, '佐藤', 300, '50', false, 'kg').ok, true);
+  assert.equal(b.list()[0].unit, 'kg');
 });
 
 test('ProductLabelBatch：replace 更新指定条目，校验同 add', () => {

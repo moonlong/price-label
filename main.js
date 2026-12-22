@@ -1,12 +1,12 @@
-import { Store } from './core/store.js?v=1.82.0';
-import { formatMoney, formatDate } from './core/label.js?v=1.82.0';
-import { buildCpcl } from './core/cpcl.js?v=1.82.0';
-import { buildTspl } from './core/tspl.js?v=1.82.0';
-import { buildEscposRaster } from './core/escpos.js?v=1.82.0';
-import { buildTsplRaster } from './core/tspl-raster.js?v=1.82.0';
-import { renderLabelBitmap, bitmapToCanvas, printToDots } from './core/raster.js?v=1.82.0';
-import { buildProductLabel, buildProductNameLabel, renderProductLabelBitmap, ProductLabelBatch } from './core/label-product.js?v=1.82.0';
-import { buildNiimbotCommands, buildPrintStatusPacket, buildPrintEndPacket } from './core/niimbot.js?v=1.82.0';
+import { Store } from './core/store.js?v=1.83.0';
+import { formatMoney, formatDate } from './core/label.js?v=1.83.0';
+import { buildCpcl } from './core/cpcl.js?v=1.83.0';
+import { buildTspl } from './core/tspl.js?v=1.83.0';
+import { buildEscposRaster } from './core/escpos.js?v=1.83.0';
+import { buildTsplRaster } from './core/tspl-raster.js?v=1.83.0';
+import { renderLabelBitmap, bitmapToCanvas, printToDots } from './core/raster.js?v=1.83.0';
+import { buildProductLabel, buildProductNameLabel, renderProductLabelBitmap, ProductLabelBatch } from './core/label-product.js?v=1.83.0';
+import { buildNiimbotCommands, buildPrintStatusPacket, buildPrintEndPacket } from './core/niimbot.js?v=1.83.0';
 
 const storage = (typeof localStorage !== 'undefined') ? localStorage : null;
 const store = new Store(storage);
@@ -1403,7 +1403,8 @@ function renderLabelBatch() {
     nm.textContent = item.name;
     const txt = document.createElement('span');
     txt.className = 'btxt';
-    txt.textContent = labelNameOnly ? '' : (item.qty ? `${item.price}/${item.qty}${unit}` : String(item.price));
+    const itemUnit = item.unit || unit;
+    txt.textContent = labelNameOnly ? '' : (item.qty ? `${item.qty}${itemUnit}/${item.price}` : String(item.price));
     const copy = document.createElement('button');
     copy.className = 'copy';
     copy.type = 'button';
@@ -1433,6 +1434,8 @@ function renderLabelBatch() {
       labelCustomer = { no: found ? found.no : null, name: item.name };
       labelPrice = String(item.price);
       labelQty = item.qty != null ? String(item.qty) : '';
+      labelUnit = item.unit || 'p';
+      el.labelUnit.value = labelUnit;
       labelActive = 'price';
       labelEditingIndex = i;
       renderLabelAll();
@@ -1499,7 +1502,7 @@ async function doLabelPrint() {
     for (const item of labelBatch.list()) {
       const label = labelNameOnly
         ? buildProductNameLabel(item.name)
-        : buildProductLabel(item.name, item.price, item.qty, unit);
+        : buildProductLabel(item.name, item.price, item.qty, item.unit || unit);
       await labelPrint.print(label, {
         labelSize: store.getProductLabel(),
         print: store.getProductPrint(),
@@ -1649,11 +1652,11 @@ el.labelAdd.addEventListener('click', () => {
   if (!labelCustomer) return toast('请先选择客户');
   let r;
   if (labelEditingIndex != null) {
-    r = labelBatch.replace(labelEditingIndex, labelCustomer.name, labelPrice, labelQty, labelNameOnly);
+    r = labelBatch.replace(labelEditingIndex, labelCustomer.name, labelPrice, labelQty, labelNameOnly, labelUnit);
     if (!r.ok) return toast(r.error);
     labelEditingIndex = null;
   } else {
-    r = labelBatch.add(labelCustomer.name, labelPrice, labelQty, labelNameOnly);
+    r = labelBatch.add(labelCustomer.name, labelPrice, labelQty, labelNameOnly, labelUnit);
     if (!r.ok) return toast(r.error);
   }
   // 价格/数量保留（当模板），只重置激活项为价格

@@ -6,7 +6,7 @@ import { renderLabelBitmap } from './raster.js';
 /**
  * 生成商品标签内容。
  *  - 第 1 行：客户名（不带「様」）
- *  - 第 2 行：仅价格 → "540"；价格+数量 → "540/20p"
+ *  - 第 2 行：仅价格 → "540"；数量+单位+价格 → "20p/540"（数量为空则只打价格）
  * @param {string} name 客户名
  * @param {number|string} price 价格
  * @param {string|null} qty 数量（可空）
@@ -15,7 +15,7 @@ import { renderLabelBitmap } from './raster.js';
 export function buildProductLabel(name, price, qty, unit = 'p') {
   const priceStr = String(price);
   const hasQty = qty != null && String(qty).trim() !== '';
-  const line2 = hasQty ? `${priceStr}/${qty}${unit}` : priceStr;
+  const line2 = hasQty ? `${qty}${unit}/${priceStr}` : priceStr;
   return {
     kind: 'product',
     name,
@@ -56,8 +56,8 @@ export class ProductLabelBatch {
     this.items = [];
   }
 
-  /** 添加一条。name 必填；price 必填正整数；qty 可空，非空必须为正整数。nameOnly 时价格/数量可空（存 0/null）。 */
-  add(name, price, qty, nameOnly = false) {
+  /** 添加一条。name 必填；price 必填正整数；qty 可空，非空必须为正整数。nameOnly 时价格/数量可空（存 0/null）。unit 按条目保存。 */
+  add(name, price, qty, nameOnly = false, unit = 'p') {
     const nm = String(name || '').trim();
     if (!nm) return { ok: false, error: '请先选择客户' };
     let p = 0;
@@ -74,7 +74,8 @@ export class ProductLabelBatch {
       }
     }
     if (this.items.length >= this.max) return { ok: false, error: `最多 ${this.max} 张` };
-    const item = { name: nm, price: p, qty: q };
+    const unitStr = String(unit == null ? '' : unit).trim() || 'p';
+    const item = { name: nm, price: p, qty: q, unit: unitStr };
     this.items.push(item);
     return { ok: true, item };
   }
@@ -85,18 +86,18 @@ export class ProductLabelBatch {
     return { ok: true };
   }
 
-  /** 复制指定条目（客户/价格/数量完全相同），插在原条后面。 */
+  /** 复制指定条目（客户/价格/数量/单位完全相同），插在原条后面。 */
   copy(index) {
     if (!Number.isInteger(index) || index < 0 || index >= this.items.length) return { ok: false, error: '该条不存在' };
     if (this.items.length >= this.max) return { ok: false, error: `最多 ${this.max} 张` };
     const src = this.items[index];
-    const item = { name: src.name, price: src.price, qty: src.qty };
+    const item = { name: src.name, price: src.price, qty: src.qty, unit: src.unit || 'p' };
     this.items.splice(index + 1, 0, item);
     return { ok: true, item };
   }
 
   /** 更新指定条目的内容（用于编辑）。 */
-  replace(index, name, price, qty, nameOnly = false) {
+  replace(index, name, price, qty, nameOnly = false, unit = 'p') {
     if (!Number.isInteger(index) || index < 0 || index >= this.items.length) return { ok: false, error: '该条不存在' };
     const nm = String(name || '').trim();
     if (!nm) return { ok: false, error: '请先选择客户' };
@@ -113,7 +114,8 @@ export class ProductLabelBatch {
         q = String(n);
       }
     }
-    this.items[index] = { name: nm, price: p, qty: q };
+    const unitStr = String(unit == null ? '' : unit).trim() || 'p';
+    this.items[index] = { name: nm, price: p, qty: q, unit: unitStr };
     return { ok: true };
   }
 
